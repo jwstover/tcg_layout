@@ -65,6 +65,15 @@ impl Margins {
     }
 }
 
+/// Target DPI bounds exposed in the UI.
+///
+/// 72 is screen resolution, the practical floor for anything printed. The
+/// ceiling covers 1200 DPI scans and print workflows that resample above the
+/// usual 600 DPI card scan; beyond that the numbers stop describing any real
+/// source material.
+pub const MIN_TARGET_DPI: u32 = 72;
+pub const MAX_TARGET_DPI: u32 = 1200;
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LayoutParams {
     pub page_size: (f32, f32),             // (width, height) in mm

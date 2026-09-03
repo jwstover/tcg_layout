@@ -298,12 +298,12 @@ pub fn show_parameters_panel(
             ui.horizontal(|ui| {
                 ui.label("Target DPI:");
                 ui.colored_label(ui.visuals().weak_text_color(), "(?)").on_hover_text(
-                    "Target resolution for export.\nHigher DPI = better quality but larger file size.\nCommon values: 72 (screen), 150 (draft), 300 (print)"
+                    "Target resolution for export.\nHigher DPI = better quality but larger file size.\nCommon values: 72 (screen), 150 (draft), 300 (print), 600-1200 (high-resolution scans)"
                 );
             });
             ui.add(egui::DragValue::new(&mut layout_params.target_dpi)
                 .speed(10)
-                .range(72..=600));
+                .range(crate::types::MIN_TARGET_DPI..=crate::types::MAX_TARGET_DPI));
             ui.end_row();
 
             // Bleed section
@@ -608,8 +608,14 @@ fn validate_params(
         validation_errors.push("Spacing cannot be negative".to_string());
     }
 
-    if layout_params.target_dpi == 0 {
-        validation_errors.push("Target DPI must be greater than 0".to_string());
+    if !(crate::types::MIN_TARGET_DPI..=crate::types::MAX_TARGET_DPI)
+        .contains(&layout_params.target_dpi)
+    {
+        validation_errors.push(format!(
+            "Target DPI must be {}-{}",
+            crate::types::MIN_TARGET_DPI,
+            crate::types::MAX_TARGET_DPI
+        ));
     }
 
     if layout_params.enable_bleed && layout_params.bleed_mm < 0.0 {
@@ -739,5 +745,43 @@ fn validate_params(
     if validation_errors.is_empty() {
         *show_success_message = true;
         *success_message_timer = 3.0; // Show for 3 seconds
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{MAX_TARGET_DPI, MIN_TARGET_DPI};
+
+    fn errors_for(target_dpi: u32) -> Vec<String> {
+        let params = LayoutParams {
+            target_dpi,
+            ..Default::default()
+        };
+        let mut errors = Vec::new();
+        let mut show_success = false;
+        let mut timer = 0.0;
+        validate_params(&params, &mut errors, &mut show_success, &mut timer);
+        errors
+    }
+
+    fn dpi_errors(target_dpi: u32) -> Vec<String> {
+        errors_for(target_dpi)
+            .into_iter()
+            .filter(|error| error.contains("Target DPI"))
+            .collect()
+    }
+
+    #[test]
+    fn test_validate_params_accepts_dpi_above_600() {
+        assert!(dpi_errors(1200).is_empty());
+        assert!(dpi_errors(900).is_empty());
+    }
+
+    #[test]
+    fn test_validate_params_rejects_dpi_outside_bounds() {
+        assert_eq!(dpi_errors(0).len(), 1);
+        assert_eq!(dpi_errors(MIN_TARGET_DPI - 1).len(), 1);
+        assert_eq!(dpi_errors(MAX_TARGET_DPI + 1).len(), 1);
     }
 }
